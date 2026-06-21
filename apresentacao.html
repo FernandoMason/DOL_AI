@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOL_AI V1 — Modelo de Previsão do Dólar</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F4F6FB;
+      --surface: #FFFFFF;
+      --accent: #1A47B8;
+      --accent-light: #EEF2FF;
+      --navy: #0F1E3C;
+      --text: #111827;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --green: #15803D;
+      --green-bg: #F0FDF4;
+      --red: #B91C1C;
+      --red-bg: #FEF2F2;
+      --yellow: #92400E;
+      --yellow-bg: #FFFBEB;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      background: var(--navy);
+      color: white;
+      padding: 64px 48px 56px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: -80px; right: -80px;
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(26,71,184,0.4) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: #64A3FF;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: clamp(36px, 6vw, 64px);
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: -1px;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 span { color: #64A3FF; }
+
+    .hero-subtitle {
+      font-size: 17px;
+      font-weight: 300;
+      color: #94A3B8;
+      max-width: 600px;
+      line-height: 1.7;
+    }
+
+    .hero-meta {
+      margin-top: 40px;
+      display: flex;
+      gap: 32px;
+      flex-wrap: wrap;
+    }
+
+    .hero-meta-item {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: #64748B;
+    }
+
+    .hero-meta-item strong {
+      display: block;
+      font-size: 22px;
+      font-weight: 600;
+      color: white;
+      margin-bottom: 2px;
+    }
+
+    /* ── CONTAINER ── */
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 32px;
+    }
+
+    /* ── SECTION ── */
+    .section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section:last-child { border-bottom: none; }
+
+    .section-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .section h2 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      letter-spacing: -0.3px;
+    }
+
+    .section p {
+      color: #374151;
+      line-height: 1.75;
+      max-width: 720px;
+    }
+
+    .section p + p { margin-top: 12px; }
+
+    /* ── PIPELINE ── */
+    .pipeline-wrap {
+      background: var(--navy);
+      border-radius: 12px;
+      padding: 40px 32px;
+      margin-top: 32px;
+      overflow-x: auto;
+    }
+
+    .pipeline {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      min-width: 600px;
+    }
+
+    .pipe-node {
+      flex: 1;
+      text-align: center;
+    }
+
+    .pipe-box {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(100,163,255,0.3);
+      border-radius: 8px;
+      padding: 18px 12px;
+      transition: background 0.2s;
+    }
+
+    .pipe-box:hover {
+      background: rgba(100,163,255,0.1);
+    }
+
+    .pipe-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      color: #64A3FF;
+      letter-spacing: 1.5px;
+      margin-bottom: 8px;
+    }
+
+    .pipe-name {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: white;
+      margin-bottom: 8px;
+    }
+
+    .pipe-desc {
+      font-size: 11px;
+      color: #64748B;
+      line-height: 1.5;
+    }
+
+    .pipe-arrow {
+      color: #1A47B8;
+      font-size: 20px;
+      padding: 0 8px;
+      flex-shrink: 0;
+    }
+
+    /* ── INDICADORES ── */
+    .indicators-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .indicator-tag {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .indicator-tag .tag-name {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .indicator-tag .tag-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    /* ── MÉTRICAS DO MODELO ── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    @media (min-width: 600px) {
+      .metrics-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 18px;
+    }
+
+    .metric-card .metric-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 8px;
+    }
+
+    .metric-card .metric-value {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .metric-card .metric-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ── BACKTESTING ── */
+    .backtest-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    @media (min-width: 640px) {
+      .backtest-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .bt-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 18px;
+    }
+
+    .bt-card.negative {
+      background: var(--red-bg);
+      border-color: #FECACA;
+    }
+
+    .bt-card.neutral {
+      background: var(--yellow-bg);
+      border-color: #FDE68A;
+    }
+
+    .bt-card .bt-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 8px;
+    }
+
+    .bt-card.negative .bt-label { color: #991B1B; }
+    .bt-card.neutral .bt-label  { color: #92400E; }
+
+    .bt-card .bt-value {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .bt-card.negative .bt-value { color: var(--red); }
+    .bt-card.neutral  .bt-value { color: var(--yellow); }
+
+    .bt-card .bt-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ── ALERTA ── */
+    .alert {
+      background: var(--yellow-bg);
+      border: 1px solid #FDE68A;
+      border-left: 4px solid #F59E0B;
+      border-radius: 0 8px 8px 0;
+      padding: 16px 20px;
+      margin-top: 28px;
+      font-size: 14px;
+      color: #78350F;
+      line-height: 1.6;
+    }
+
+    .alert strong { font-weight: 600; }
+
+    /* ── COMPARAÇÃO ── */
+    .compare-wrap {
+      margin-top: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .compare-row {
+      display: flex;
+      align-items: center;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .compare-row:last-child { border-bottom: none; }
+
+    .compare-row.header {
+      background: var(--bg);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+
+    .compare-strategy { flex: 2; font-weight: 500; }
+    .compare-return   { flex: 1; font-family: 'IBM Plex Mono', monospace; font-weight: 600; }
+    .compare-note     { flex: 2; font-size: 13px; color: var(--muted); }
+
+    .compare-return.neg { color: var(--red); }
+
+    /* ── ROADMAP ── */
+    .roadmap-list {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .roadmap-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    .roadmap-badge {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--accent-light);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 4px 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .roadmap-text strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .roadmap-text span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* ── FOOTER ── */
+    .footer {
+      background: var(--navy);
+      color: #64748B;
+      text-align: center;
+      padding: 32px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+    }
+
+    .footer strong { color: #94A3B8; }
+  </style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="container">
+    <div class="hero-label">Prova de Conceito &nbsp;·&nbsp; Junho 2026</div>
+    <h1>DOL_<span>AI</span><br>Versão 1</h1>
+    <p class="hero-subtitle">
+      Um modelo de machine learning que analisa indicadores técnicos do câmbio USD/BRL
+      e prevê se o dólar vai subir ou cair no dia seguinte.
+    </p>
+    <div class="hero-meta">
+      <div class="hero-meta-item"><strong>1.301</strong>dias de histórico</div>
+      <div class="hero-meta-item"><strong>10</strong>indicadores técnicos</div>
+      <div class="hero-meta-item"><strong>28</strong>testes automatizados</div>
+      <div class="hero-meta-item"><strong>5 anos</strong>de dados USD/BRL</div>
+    </div>
+  </div>
+</div>
+
+<!-- O QUE É -->
+<div class="container">
+  <div class="section">
+    <div class="section-label">Visão Geral</div>
+    <h2>O que é o DOL_AI?</h2>
+    <p>
+      O DOL_AI é um sistema que tenta prever a direção do dólar utilizando técnicas de
+      <strong>machine learning</strong>. A ideia central é simples: em vez de um operador olhar
+      manualmente para gráficos e indicadores, o modelo aprende padrões históricos nos dados
+      e toma decisões automaticamente.
+    </p>
+    <p>
+      Esta V1 é uma <strong>prova de conceito</strong> — o objetivo foi construir um pipeline
+      completo e funcional do zero: desde o download dos dados até a simulação de operações.
+      O modelo opera com futuros de dólar (WDO/B3), usando dados do par USD/BRL como base.
+    </p>
+  </div>
+
+  <!-- COMO FUNCIONA -->
+  <div class="section">
+    <div class="section-label">Arquitetura</div>
+    <h2>Como o modelo funciona</h2>
+    <p>
+      O sistema é composto por quatro etapas encadeadas. Cada etapa tem uma responsabilidade
+      única e entrega um resultado para a próxima.
+    </p>
+
+    <div class="pipeline-wrap">
+      <div class="pipeline">
+        <div class="pipe-node">
+          <div class="pipe-box">
+            <div class="pipe-num">01 / DADOS</div>
+            <div class="pipe-name">data_fetcher</div>
+            <div class="pipe-desc">Baixa histórico USD/BRL do Yahoo Finance e salva em cache</div>
+          </div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <div class="pipe-box">
+            <div class="pipe-num">02 / INDICADORES</div>
+            <div class="pipe-name">features</div>
+            <div class="pipe-desc">Calcula RSI, MACD, Bollinger Bands, médias móveis e ATR</div>
+          </div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <div class="pipe-box">
+            <div class="pipe-num">03 / MODELO</div>
+            <div class="pipe-name">model</div>
+            <div class="pipe-desc">Random Forest aprende padrões e prevê subida ou queda</div>
+          </div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <div class="pipe-box">
+            <div class="pipe-num">04 / SIMULAÇÃO</div>
+            <div class="pipe-name">backtester</div>
+            <div class="pipe-desc">Simula operações em dados históricos e calcula retorno</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DADOS E INDICADORES -->
+  <div class="section">
+    <div class="section-label">Metodologia</div>
+    <h2>Dados e indicadores utilizados</h2>
+    <p>
+      Utilizamos 5 anos de histórico diário do USD/BRL (2021–2026), totalizando 1.301 pregões.
+      80% desses dados foram usados para treinar o modelo e 20% para testá-lo em dados
+      que ele nunca viu antes — simulando condições reais.
+    </p>
+    <p>
+      O modelo aprende a partir de 10 indicadores técnicos calculados sobre o histórico de preços:
+    </p>
+
+    <div class="indicators-grid">
+      <div class="indicator-tag">
+        <div class="tag-name">RSI</div>
+        <div class="tag-desc">Identifica quando o dólar está sobrecomprado ou sobrevendido</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">MACD</div>
+        <div class="tag-desc">Detecta mudanças de tendência pelo cruzamento de médias</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">MACD Signal</div>
+        <div class="tag-desc">Linha de confirmação do sinal do MACD</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">MACD Diff</div>
+        <div class="tag-desc">Força e direção do momentum atual</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">SMA 20</div>
+        <div class="tag-desc">Média móvel de 20 dias — tendência de curto prazo</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">SMA 50</div>
+        <div class="tag-desc">Média móvel de 50 dias — tendência de médio prazo</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">BB Upper</div>
+        <div class="tag-desc">Banda superior de Bollinger — limite de volatilidade</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">BB Lower</div>
+        <div class="tag-desc">Banda inferior de Bollinger — suporte de volatilidade</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">BB %</div>
+        <div class="tag-desc">Posição do preço dentro das bandas de Bollinger</div>
+      </div>
+      <div class="indicator-tag">
+        <div class="tag-name">ATR</div>
+        <div class="tag-desc">Volatilidade média dos últimos 14 dias</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DESEMPENHO DO MODELO -->
+  <div class="section">
+    <div class="section-label">Resultados do Modelo</div>
+    <h2>Desempenho na classificação</h2>
+    <p>
+      O modelo foi validado com a técnica <strong>TimeSeriesSplit</strong> — 5 rodadas de treino e teste
+      respeitando a ordem cronológica, para evitar que o modelo "olhe para o futuro" durante
+      o aprendizado.
+    </p>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">CV Acurácia</div>
+        <div class="metric-value">49,2%</div>
+        <div class="metric-note">± 1,1% · 5 folds</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Acurácia (teste)</div>
+        <div class="metric-value">50,2%</div>
+        <div class="metric-note">Dados nunca vistos</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Precision</div>
+        <div class="metric-value">48,4%</div>
+        <div class="metric-note">Acertos nos sinais de compra</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Recall</div>
+        <div class="metric-value">62,5%</div>
+        <div class="metric-note">Dias de alta identificados</div>
+      </div>
+    </div>
+
+    <div class="alert">
+      <strong>Contexto importante:</strong> Uma acurácia de ~50% significa que o modelo está
+      no nível de uma moeda sendo jogada. Isso é esperado para uma V1 com dados básicos —
+      prever câmbio com apenas indicadores técnicos é um problema conhecido como difícil.
+      O valor desta versão está no <strong>pipeline completo funcionando</strong>, não no número.
+    </div>
+  </div>
+
+  <!-- BACKTESTING -->
+  <div class="section">
+    <div class="section-label">Simulação Financeira</div>
+    <h2>Resultado do backtesting</h2>
+    <p>
+      Simulamos o que teria acontecido se tivéssemos seguido os sinais do modelo nos
+      últimos 20% do período (aproximadamente 250 pregões), com custo de 0,05% por operação.
+    </p>
+
+    <div class="backtest-grid">
+      <div class="bt-card negative">
+        <div class="bt-label">Retorno (modelo)</div>
+        <div class="bt-value">−4,57%</div>
+        <div class="bt-note">155 operações realizadas</div>
+      </div>
+      <div class="bt-card negative">
+        <div class="bt-label">Buy &amp; Hold</div>
+        <div class="bt-value">−4,51%</div>
+        <div class="bt-note">Comprar e não mexer</div>
+      </div>
+      <div class="bt-card neutral">
+        <div class="bt-label">Win Rate</div>
+        <div class="bt-value">48,4%</div>
+        <div class="bt-note">Operações lucrativas</div>
+      </div>
+      <div class="bt-card negative">
+        <div class="bt-label">Max Drawdown</div>
+        <div class="bt-value">−8,28%</div>
+        <div class="bt-note">Maior queda acumulada</div>
+      </div>
+      <div class="bt-card negative">
+        <div class="bt-label">Sharpe Ratio</div>
+        <div class="bt-value">−0,57</div>
+        <div class="bt-note">Meta: acima de 1,0</div>
+      </div>
+      <div class="bt-card">
+        <div class="bt-label">Operações</div>
+        <div class="bt-value">155</div>
+        <div class="bt-note">Em ~250 pregões de teste</div>
+      </div>
+    </div>
+
+    <div class="compare-wrap" style="margin-top: 28px;">
+      <div class="compare-row header">
+        <div class="compare-strategy">Estratégia</div>
+        <div class="compare-return">Retorno</div>
+        <div class="compare-note">Observação</div>
+      </div>
+      <div class="compare-row">
+        <div class="compare-strategy">Modelo DOL_AI V1</div>
+        <div class="compare-return neg">−4,57%</div>
+        <div class="compare-note">O dólar estava em queda no período de teste</div>
+      </div>
+      <div class="compare-row">
+        <div class="compare-strategy">Buy &amp; Hold (referência)</div>
+        <div class="compare-return neg">−4,51%</div>
+        <div class="compare-note">O mercado também perdeu no mesmo período</div>
+      </div>
+    </div>
+
+    <div class="alert">
+      <strong>Como interpretar esses números:</strong> O período de teste (2024–2026) foi
+      marcado por queda do dólar frente ao real. Tanto o modelo quanto a estratégia passiva
+      perderam, o que é esperado quando o mercado vai contra a direção de compra.
+      Esses resultados são <strong>simulados em dados históricos</strong> — resultados passados
+      não garantem performance futura.
+    </div>
+  </div>
+
+  <!-- PRÓXIMOS PASSOS -->
+  <div class="section">
+    <div class="section-label">Roadmap</div>
+    <h2>O que vem a seguir</h2>
+    <p>
+      A V1 entregou o que se propôs: um pipeline completo, testado e documentado.
+      A V2 foca em melhorar a qualidade preditiva do modelo.
+    </p>
+
+    <div class="roadmap-list">
+      <div class="roadmap-item">
+        <div class="roadmap-badge">V2 · 1</div>
+        <div class="roadmap-text">
+          <strong>Dados reais do WDO (B3)</strong>
+          <span>Substituir o USD/BRL spot pelo contrato futuro real negociado na bolsa brasileira, com maior precisão nos preços.</span>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-badge">V2 · 2</div>
+        <div class="roadmap-text">
+          <strong>Análise de sentimento de notícias (NLP)</strong>
+          <span>Adicionar como entrada do modelo o sentimento de notícias econômicas — o fator que mais impacta o câmbio no curto prazo.</span>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-badge">V2 · 3</div>
+        <div class="roadmap-text">
+          <strong>Dashboard em tempo real</strong>
+          <span>Interface web para monitorar os sinais do modelo ao vivo, com gráficos e alertas automáticos.</span>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-badge">V3</div>
+        <div class="roadmap-text">
+          <strong>Gestão de risco e position sizing</strong>
+          <span>Adicionar regras de quanto arriscar por operação e stop loss automático antes de considerar operação real.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <strong>DOL_AI V1</strong> &nbsp;·&nbsp; Prova de Conceito &nbsp;·&nbsp; Junho 2026<br>
+  Pipeline: data_fetcher → features → model → backtester &nbsp;·&nbsp; 28 testes · Random Forest · TimeSeriesSplit
+</div>
+
+</body>
+</html>
