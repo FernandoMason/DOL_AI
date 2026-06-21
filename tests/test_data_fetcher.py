@@ -56,3 +56,16 @@ def test_fetch_data_downloads_when_no_cache(tmp_path, synthetic_ohlcv, monkeypat
     assert isinstance(result, pd.DataFrame)
     assert cache_file.exists()
     assert result.isnull().sum().sum() == 0
+
+
+def test_fetch_data_cache_is_cleaned(tmp_path, synthetic_ohlcv, monkeypatch):
+    cache_file = tmp_path / "usdbrl_raw.csv"
+    dirty = synthetic_ohlcv.copy()
+    dirty.iloc[5] = None  # inject NaN
+    dirty.to_csv(cache_file)
+
+    import src.data_fetcher as mod
+    monkeypatch.setattr(mod, "CACHE_PATH", cache_file)
+
+    result = fetch_data()
+    assert result.isnull().sum().sum() == 0

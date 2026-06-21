@@ -8,7 +8,7 @@ CACHE_PATH = Path("data/usdbrl_raw.csv")
 def fetch_data(period_years: int = 5) -> pd.DataFrame:
     if CACHE_PATH.exists():
         df = pd.read_csv(CACHE_PATH, index_col=0, parse_dates=True)
-        return df
+        return _clean_data(df)
 
     ticker = yf.Ticker("USDBRL=X")
     raw = ticker.history(period=f"{period_years}y")
